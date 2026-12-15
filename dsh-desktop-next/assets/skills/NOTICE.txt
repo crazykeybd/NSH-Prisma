@@ -1,0 +1,32 @@
+nuclear-dev-kit skills
+
+Source: nuclear-dev-kit 0.1.0 (https://github.com/reasonix/nuclear-dev-kit)
+License: MIT
+
+These directory bundles are shipped as this application's bundled skill root.
+They provide the seven-stage nuclear software development gates and the p1-p9
+process-asset document templates.
+
+Additional bundles are instructions that run on top of any agent runtime:
+babysit, split-to-prs, handoff, grill-me, grill-with-docs,
+improve-codebase-architecture, find-skills, create-skill, create-subagent,
+agent-generator, create-rule,
+skill-generator, migrate-to-skills, using-superpowers,
+setup-matt-pocock-skills, shell, loop, answer-me-with-html, frontend-design,
+review, review-code, review-security, design-taste-frontend,
+high-end-visual-design, agent-browser and browser-cdp.
+frontend-design ships under the Apache License 2.0 with its own LICENSE.txt.
+
+create-skill and skill-generator are adapted to this application's
+~/.dsh/skills and .dsh/skills locations; create-rule targets AGENTS.md;
+migrate-to-skills imports Cursor rules and commands into .dsh/skills.
+
+Bundles that need a Codex- or Cursor-only runtime surface are deliberately not
+shipped: Codex Canvas, hooks (hooks.json), Codex Automations, CLI status lines,
+CLI configuration, and VS Code/Cursor settings.json. The review,
+create-subagent and agent-generator bundles are rewritten for this
+application's own agent presets and delegation tool.
+
+Anthropic's pptx skill is deliberately not bundled: its proprietary terms forbid
+retaining, reproducing, or distributing the materials outside Anthropic's
+services. The Office skills already provide PPTX generation.

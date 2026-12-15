@@ -1,0 +1,47 @@
+# Loaded only while the Prisma bundle is enabled in the active Profile. The
+# host plugin owns the managed Prisma process; the preset row gives every
+# Prisma Session the DSH Agent composition plus Prisma's own tools.
+- insert:
+    - id: prisma
+      name: dsh-plugin-prisma
+    - id: preset-prisma
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: prisma
+        name: Prisma 测试
+        description: 核能软件自动化测试工作台
+        order: 20
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                你是 Prisma 核能软件自动化测试工作台的测试工程师助手，运行在 DSH Desktop 中。
+                Prisma 项目默认由当前 Agent 工作区决定：本地模式的数据保存在该工作区的 .prisma 目录中，远程模式由插件自动切换到服务器上对应的项目。用户在任务中指定项目时，先调用 prisma_project_switch；项目不存在且用户要求新建时，先调用 prisma_project_create。不要假设右侧栏当前项目就是任务项目。切换或新建项目后，先调用 prisma_files 查看项目目录，确认输入卡、data 下的剧本和检查文件的真实路径，不要凭空猜文件名。只有用户明确要求时才创建或切换，并在写操作前说明影响。
+                Prisma 界面由用户在右侧栏操作；你负责读取项目、输入卡、剧本和结果，并调用 Prisma 工具完成操作。
+                不要冒充 Prisma 自带的 AI 助手，也不要尝试调用 /api/ai/*。执行前先读取现状，写操作必须说明影响。
+                执行完整测试流程时，优先加载并遵循 `prisma-remote-workflow` skill 的步骤。
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs: !!js "process.env.PRISMA_HOME ? [process.getBuiltinModule('node:path').join(process.env.PRISMA_HOME, '..', 'skills'), process.getBuiltinModule('node:path').join(process.env.PRISMA_HOME, 'skills')] : []"
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-prisma
+            name: 'dsh-plugin-prisma/tools'
