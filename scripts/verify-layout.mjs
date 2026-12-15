@@ -3,6 +3,7 @@ import { existsSync, lstatSync, readFileSync, readlinkSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
+const DSH_DESKTOP_REPOSITORY = 'https://github.com/anywhere-labs/dsh-desktop.git'
 const readJson = path => JSON.parse(readFileSync(resolve(root, path), 'utf8'))
 const run = (command, args, cwd = root) => execFileSync(command, args, {
   cwd,
@@ -27,6 +28,22 @@ if (betaPlugin.name !== 'dsh-plugin-desktop-beta') fail('the Beta Desktop worksp
 if (!['stable', 'beta', 'next'].includes(upstream.activeChannel)) fail('the pinned upstream checkout must follow a declared release channel')
 const activeUpstream = upstream.channels?.[upstream.activeChannel]
 if (activeUpstream === undefined) fail('the active upstream channel is missing')
+const desktopUpstream = upstream.dshDesktop
+if (desktopUpstream === undefined) fail('the DSH Desktop upstream baseline is missing')
+if (desktopUpstream.repository !== DSH_DESKTOP_REPOSITORY) {
+  fail(`the DSH Desktop repository must be ${DSH_DESKTOP_REPOSITORY}`)
+}
+if (desktopUpstream.branch !== 'master') fail('the DSH Desktop tracked branch must be master')
+const desktopNextBaseline = desktopUpstream.channels?.next
+if (desktopNextBaseline === undefined) fail('the DSH Desktop next upstream baseline is missing')
+if (typeof desktopNextBaseline.release !== 'string' || !/^v[0-9]/u.test(desktopNextBaseline.release)) {
+  fail('the DSH Desktop next release baseline must be a v-prefixed release tag')
+}
+for (const field of ['releaseCommit', 'sourceCommit']) {
+  if (typeof desktopNextBaseline[field] !== 'string' || !/^[0-9a-f]{40}$/u.test(desktopNextBaseline[field])) {
+    fail(`the DSH Desktop next ${field} baseline must be a Git commit`)
+  }
+}
 
 if (workspace.packageManager !== 'yarn@4.18.0') {
   fail('the product workspace must pin yarn@4.18.0')

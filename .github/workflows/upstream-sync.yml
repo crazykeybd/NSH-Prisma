@@ -1,0 +1,120 @@
+name: Upstream Sync
+
+on:
+  schedule:
+    # Daily at 08:17 Asia/Shanghai.
+    - cron: '17 0 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Detect upstream updates without creating a pull request
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Detect upstream releases and create a draft sync PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.UPSTREAM_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          persist-credentials: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.3
+      - name: Detect upstream updates
+        id: detect
+        env:
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          node scripts/check-upstream-updates.mjs \
+            --json-out "$RUNNER_TEMP/upstream-updates.json" \
+            --pr-body "$RUNNER_TEMP/upstream-pr-body.md" \
+            --evidence "$RUNNER_TEMP/upstream-evidence.md" \
+            --github-output "$GITHUB_OUTPUT"
+      - name: Publish detection summary
+        if: steps.detect.outputs.has_updates == 'true'
+        run: cat "$RUNNER_TEMP/upstream-evidence.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Warn when pull requests cannot trigger CI
+        if: >-
+          steps.detect.outputs.has_updates == 'true'
+          && (github.event_name != 'workflow_dispatch' || !inputs.dry_run)
+        env:
+          HAS_UPSTREAM_SYNC_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN != '' }}
+        run: |
+          if [[ "$HAS_UPSTREAM_SYNC_TOKEN" != "true" ]]; then
+            echo "::notice title=Upstream sync token::UPSTREAM_SYNC_TOKEN is not configured. PRs created with GITHUB_TOKEN do not automatically trigger pull_request workflows."
+          fi
+      - name: Create or update draft sync PR
+        if: >-
+          steps.detect.outputs.has_updates == 'true'
+          && (github.event_name != 'workflow_dispatch' || !inputs.dry_run)
+        id: pr
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          FINGERPRINT: ${{ steps.detect.outputs.fingerprint }}
+          BRANCH_PREFIX: ${{ steps.detect.outputs.branch }}
+          EVIDENCE_PATH: ${{ steps.detect.outputs.evidence_path }}
+          PR_TITLE: ${{ steps.detect.outputs.pr_title }}
+        run: |
+          set -euo pipefail
+          marker="<!-- nsh-upstream-sync:${FINGERPRINT} -->"
+          existing="$(gh pr list \
+            --repo "$GITHUB_REPOSITORY" \
+            --state open \
+            --limit 100 \
+            --json number,body \
+            --jq '.[] | select((.body // "") | contains("<!-- nsh-upstream-sync -->")) | .number')"
+
+          if [[ -n "$existing" ]]; then
+            number="${existing%%$'\n'*}"
+            pr_body="$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""')"
+            comments="$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json comments --jq '.comments[].body')"
+            if [[ "$pr_body" == *"$marker"* || "$comments" == *"$marker"* ]]; then
+              echo "Upstream update $FINGERPRINT is already reported in PR #$number."
+            else
+              {
+                echo "$marker"
+                echo
+                echo "检测到新的上游发布，请把这个 PR 分支同步到最新目标："
+                echo
+                cat "$RUNNER_TEMP/upstream-evidence.md"
+              } > "$RUNNER_TEMP/upstream-comment.md"
+              gh pr comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/upstream-comment.md"
+              echo "Added the latest upstream update to PR #$number."
+            fi
+            echo "pr_number=$number" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          branch="${BRANCH_PREFIX}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --create "$branch"
+          mkdir -p "$(dirname "$EVIDENCE_PATH")"
+          cp "$RUNNER_TEMP/upstream-evidence.md" "$EVIDENCE_PATH"
+          git add -- "$EVIDENCE_PATH"
+          git commit -m "$PR_TITLE"
+          git push --set-upstream origin "$branch"
+          pr_url="$(gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --base main \
+            --head "$branch" \
+            --title "$PR_TITLE" \
+            --body-file "$RUNNER_TEMP/upstream-pr-body.md")"
+          echo "pr_url=$pr_url" >> "$GITHUB_OUTPUT"

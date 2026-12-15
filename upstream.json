@@ -23,5 +23,16 @@
       "runtimeSource": "vendor/dsh-runtime/0.3.0-rc.2/manifest.json",
       "package": "dsh-desktop-next"
     }
+  },
+  "dshDesktop": {
+    "repository": "https://github.com/anywhere-labs/dsh-desktop.git",
+    "branch": "master",
+    "channels": {
+      "next": {
+        "release": "v2.0.28-next",
+        "releaseCommit": "91fd0deefd54b0357eccf346bdc5269d41c6962d",
+        "sourceCommit": "5089e9c5da0d4a01834f79e603e37b5fd614d0f3"
+      }
+    }
   }
 }

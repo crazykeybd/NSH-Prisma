@@ -2,6 +2,14 @@
 
 This repository owns the desktop product around an unmodified DeepSeek Harness checkout.
 
+## Upstream tracking
+
+- Continuously track both upstream projects: `deepseek-ai/deepseek-harness` (https://github.com/deepseek-ai/deepseek-harness) and `anywhere-labs/dsh-desktop` (https://github.com/anywhere-labs/dsh-desktop). When either upstream publishes a new release, tag, or relevant commit, update this repository to follow it instead of leaving the maintained channels pinned to an older baseline.
+- For DeepSeek Harness, update the `deepseek-harness/` submodule pin, `upstream.json`, vendored runtime packages and version-scoped compatibility patches, workspace dependency pins, and lockfile together for the affected channels. Keep the submodule pin update separate from desktop behavior changes.
+- For DSH Desktop, compare with the latest upstream Desktop baseline and port applicable changes into `dsh-plugin-desktop-beta/` first and then `dsh-desktop-next/`, preserving NSH-only features, Prisma integration, branding, and declared variant differences. Never overwrite NSH customizations with upstream files.
+- Record the upstream revisions used and any intentionally not-adopted upstream changes in the sync change. Before delivering a sync, run `corepack yarn check:desktop-variants`, `corepack yarn typecheck`, and the checks for the affected desktop packages; update the recorded upstream references and validation evidence when the versions change.
+- `.github/workflows/upstream-sync.yml` runs `scripts/check-upstream-updates.mjs` (locally: `corepack yarn upstream:check-updates`) on a schedule and opens or updates one draft PR with a generated evidence file under `docs/evidence/upstream-sync/`. The draft PR is only a starting point: complete the actual sync in that PR branch, update the `upstream.json` baselines (including `dshDesktop.channels.<channel>` for DSH Desktop), record adopted and intentionally skipped changes, and run the checks before marking it ready to merge. A branch containing only the generated evidence file is not a completed upstream sync.
+
 ## Prerequisites and setup
 
 - Use Node.js `^24.22.3` and the root Yarn `4.18.0` release through Corepack.
